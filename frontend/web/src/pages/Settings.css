@@ -1,0 +1,32 @@
+.settings-container {
+  max-width: 600px;
+  margin: 0 auto;
+  text-align: left;
+}
+
+.settings-section {
+  border: 1px solid #ccc;
+  border-radius: 8px;
+  padding: 15px;
+  margin-top: 20px;
+  background: #f9f9f9;
+}
+
+.settings-select {
+  padding: 6px;
+  font-size: 1rem;
+}
+
+.settings-button {
+  margin-top: 10px;
+  background: #1e293b;
+  color: white;
+  border: none;
+  border-radius: 6px;
+  padding: 8px 16px;
+  cursor: pointer;
+}
+
+.settings-button:hover {
+  opacity: 0.9;
+}

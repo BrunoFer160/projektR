@@ -1,0 +1,68 @@
+.home-container {
+  max-width: 1000px;
+  margin: 0 auto;
+  padding: 20px;
+  text-align: left;
+}
+
+.rooms-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 20px;
+}
+
+.room-card {
+  background-color: #1e293b;
+  color: white;
+  border-radius: 12px;
+  padding: 20px;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
+  transition: transform 0.2s ease;
+}
+
+.room-card.clickable {
+  cursor: pointer;
+}
+
+.room-card.clickable:hover {
+  transform: scale(1.02);
+}
+
+.room-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  border-bottom: 1px solid #334155;
+  padding-bottom: 10px;
+  margin-bottom: 15px;
+}
+
+.room-stats-centered {
+  display: flex;
+  justify-content: space-around;
+  align-items: center;
+  text-align: center;
+}
+
+.temp-block {
+  flex: 1;
+}
+
+.temp-value.low {
+  color: #60a5fa;
+}
+
+.temp-value.avg {
+  color: #22c55e;
+}
+
+.temp-value.high {
+  color: #f87171;
+}
+
+.room-footer {
+  text-align: center;
+  font-size: 0.9rem;
+  color: #94a3b8;
+  margin-top: 10px;
+}
