@@ -1,5 +1,6 @@
 import React, { useState } from "react";
-import "./Signup.css"; 
+import "./Signup.css";
+import { signup } from "../api/auth.js";
 
 export default function SignUp() {
   const [formData, setFormData] = useState({
@@ -9,18 +10,37 @@ export default function SignUp() {
     password: "",
   });
 
+  const [error, setError] = useState("");
+  const [ok, setOk] = useState("");
+
   const handleChange = (e) => {
+    setError("");
+    setOk("");
     setFormData({ ...formData, [e.target.name]: e.target.value });
   };
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
-    alert(`Sign up data: ${JSON.stringify(formData, null, 2)}`);
+    setError("");
+    setOk("");
+
+    try {
+      await signup(formData);
+      setOk("Account created! You can login now.");
+      // opcionalno: redirect na login
+      // window.location.href = "/login";
+    } catch (err) {
+      setError(err.message || "Signup failed");
+    }
   };
 
   return (
     <div className="signup-container">
       <h2>Sign Up</h2>
+
+      {error && <p style={{ color: "#fca5a5", marginBottom: 12 }}>{error}</p>}
+      {ok && <p style={{ color: "#86efac", marginBottom: 12 }}>{ok}</p>}
+
       <form className="signup-form" onSubmit={handleSubmit}>
         <label>First Name</label>
         <input
@@ -62,7 +82,7 @@ export default function SignUp() {
       </form>
 
       <p className="signup-link">
-        Already have an account? <a href="/Profile">Login</a>
+        Already have an account? <a href="/login">Login</a>
       </p>
     </div>
   );

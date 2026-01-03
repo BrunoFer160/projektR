@@ -4,6 +4,7 @@ import RoomDetail from "./pages/RoomDetail";
 import Profile from "./pages/Profile";
 import Settings from "./pages/Settings";
 import SignUp from "./pages/Signup";
+import Login from "./pages/Login";
 import "./App.css";
 
 function App() {
@@ -26,6 +27,7 @@ function App() {
             <Route path="/profile" element={<Profile />} />
             <Route path="/settings" element={<Settings />} />
             <Route path="/signup" element={<SignUp />} />
+            <Route path="/login" element={<Login />} />
           </Routes>
         </div>
       </div>
