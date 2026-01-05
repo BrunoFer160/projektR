@@ -1,0 +1,108 @@
+.room-detail {
+  max-width: 900px;
+  margin: 0 auto;
+  padding: 20px;
+  color: white;
+}
+
+.muted {
+  color: #94a3b8;
+}
+
+/* DEVICES */
+.devices-box {
+  background-color: #0f172a;
+  padding: 16px;
+  border-radius: 10px;
+  margin-bottom: 20px;
+}
+
+.device-row {
+  padding: 10px;
+  border-bottom: 1px solid #334155;
+}
+
+.device-row span {
+  display: block;
+  font-size: 0.85rem;
+  color: #94a3b8;
+}
+
+/* CLICKABLE DEVICE */
+.device-row.clickable {
+  cursor: pointer;
+}
+
+.device-row.clickable:hover {
+  background-color: #1e293b;
+}
+
+/* ADD DEVICE */
+.add-device {
+  margin-top: 16px;
+  padding-top: 12px;
+  border-top: 1px solid #334155;
+}
+
+.add-device input {
+  display: block;
+  width: 100%;
+  margin-bottom: 8px;
+  padding: 6px;
+  border-radius: 6px;
+  border: none;
+}
+
+.add-device button {
+  padding: 6px 12px;
+  border-radius: 6px;
+  border: none;
+  background-color: #22c55e;
+  color: black;
+  cursor: pointer;
+}
+
+/* RANGE BUTTONS */
+.range-buttons {
+  margin-bottom: 20px;
+}
+
+.range-buttons button {
+  margin: 4px;
+  padding: 6px 12px;
+  border-radius: 6px;
+  border: none;
+  cursor: pointer;
+  background-color: #1e293b;
+  color: white;
+}
+
+.range-buttons button.active {
+  background-color: #22c55e;
+}
+
+/* STATS */
+.stats-box {
+  margin-top: 20px;
+  display: flex;
+  justify-content: space-around;
+  background-color: #1e293b;
+  border-radius: 8px;
+  padding: 12px 0;
+}
+
+.stats-box p {
+  margin: 0;
+}
+
+.low {
+  color: #60a5fa;
+}
+
+.avg {
+  color: #22c55e;
+}
+
+.high {
+  color: #f87171;
+}

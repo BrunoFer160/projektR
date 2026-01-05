@@ -5,6 +5,7 @@ import Profile from "./pages/Profile";
 import Settings from "./pages/Settings";
 import SignUp from "./pages/Signup";
 import Login from "./pages/Login";
+import Device from "./pages/Device";
 import "./App.css";
 
 function App() {
@@ -28,6 +29,7 @@ function App() {
             <Route path="/settings" element={<Settings />} />
             <Route path="/signup" element={<SignUp />} />
             <Route path="/login" element={<Login />} />
+            <Route path="/device/:deviceId" element={<Device />} />
           </Routes>
         </div>
       </div>

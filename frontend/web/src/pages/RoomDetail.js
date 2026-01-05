@@ -1,196 +1,216 @@
 import React, { useEffect, useState } from "react";
-import { useParams } from "react-router-dom";
+import { useParams, useNavigate } from "react-router-dom";
 import {
-    LineChart,
-    Line,
-    XAxis,
-    YAxis,
-    CartesianGrid,
-    Tooltip,
-    ResponsiveContainer,
+  LineChart,
+  Line,
+  XAxis,
+  YAxis,
+  CartesianGrid,
+  Tooltip,
+  ResponsiveContainer,
 } from "recharts";
+import "./RoomDetail.css";
 
 const subtractDays = (days, fromDate) => {
-    const d = new Date(fromDate);
-    d.setDate(d.getDate() - days);
-    return d;
+  const d = new Date(fromDate);
+  d.setDate(d.getDate() - days);
+  return d;
 };
 
 export default function RoomDetail() {
-    const { name } = useParams();
-    const [data, setData] = useState([]);
-    const [filtered, setFiltered] = useState([]);
-    const [range, setRange] = useState("1d");
-    const [stats, setStats] = useState({ avg: 0, min: 0, max: 0 });
+  const { name } = useParams();
+  const navigate = useNavigate();
 
-    const rangeOptions = {
-        "1d": 1,
-        "3d": 3,
-        "7d": 7,
-        "1m": 30,
-        "1y": 365,
-    };
+  const [data, setData] = useState([]);
+  const [filtered, setFiltered] = useState([]);
+  const [range, setRange] = useState("1d");
+  const [stats, setStats] = useState({ avg: 0, min: 0, max: 0 });
 
-    // dohvat iz Django API-ja
-    useEffect(() => {
-        fetch(`http://127.0.0.1:8000/room/${name}/`)
-            .then((res) => res.json())
-            .then((json) => {
-                // univerzalni parser datuma
-                const parseTimestamp = (ts) => {
-                    if (!ts) return null;
-                    // pokušaj ISO formata
-                    let d = new Date(ts);
-                    if (!isNaN(d)) return d;
+  // 🔹 DEVICES
+  const [devices, setDevices] = useState([]);
+  const [deviceName, setDeviceName] = useState("");
+  const [deviceId, setDeviceId] = useState("");
+  const [deviceMsg, setDeviceMsg] = useState("");
 
-                    // pokušaj formata "DD/MM/YYYY HH:MM"
-                    const m = ts.match(
-                        /(\d{1,2})[\/.](\d{1,2})[\/.](\d{4})\s+(\d{1,2}):(\d{2})/
-                    );
-                    if (m) {
-                        const [_, day, month, year, hour, minute] = m.map(Number);
-                        return new Date(year, month - 1, day, hour, minute);
-                    }
-                    return null;
-                };
+  const rangeOptions = {
+    "1d": 1,
+    "3d": 3,
+    "7d": 7,
+    "1m": 30,
+    "1y": 365,
+  };
 
-                // parsiraj sve zapise
-                const parsed = json
-                    .map((item) => {
-                        const d = parseTimestamp(item.vrijeme || item.timestamp);
-                        const temp = Number(item.zrak_u_sobi || item.temperature);
-                        if (!d || isNaN(temp)) return null;
-                        return {
-                            ...item,
-                            temperature: temp,
-                            parsedDate: d,
-                            timestamp: item.vrijeme || item.timestamp,
-                        };
-                    })
-                    .filter((i) => i !== null)
-                    .sort((a, b) => a.parsedDate - b.parsedDate);
+  // 🔹 MJERENJA ZA SOBU
+  useEffect(() => {
+    fetch(`http://127.0.0.1:8000/room/${name}/`)
+      .then((res) => res.json())
+      .then((json) => {
+        const parsed = json
+          .map((item) => {
+            const d = new Date(item.vrijeme || item.timestamp);
+            const temp = Number(item.zrak_u_sobi || item.temperature);
+            if (isNaN(d) || isNaN(temp)) return null;
+            return {
+              temperature: temp,
+              parsedDate: d,
+              timestamp: item.vrijeme || item.timestamp,
+            };
+          })
+          .filter(Boolean)
+          .sort((a, b) => a.parsedDate - b.parsedDate);
 
-                console.log("✅ Parsed sample:", parsed.slice(0, 5));
-                setData(parsed);
-            })
-            .catch((err) => console.error("Greška u dohvaćanju:", err));
-    }, [name]);
+        setData(parsed);
+      });
+  }, [name]);
 
-    // filtriranje po periodu
-    useEffect(() => {
-        if (!data.length) return;
+  // 🔹 FILTER + STATS
+  useEffect(() => {
+    if (!data.length) return;
 
-        const days = rangeOptions[range];
-        const lastDate = data[data.length - 1].parsedDate;
-        const cutoff = subtractDays(days, lastDate);
+    const days = rangeOptions[range];
+    const lastDate = data[data.length - 1].parsedDate;
+    const cutoff = subtractDays(days, lastDate);
 
-        let f = data.filter(
-            (d) => d.parsedDate >= cutoff && d.parsedDate <= lastDate
-        );
-
-        if (f.length === 0) f = data;
-
-        setFiltered(f);
-
-        const temps = f.map((x) => Number(x.temperature)).filter((t) => !isNaN(t));
-        if (temps.length > 0) {
-            const avg = temps.reduce((a, b) => a + b, 0) / temps.length;
-            const max = Math.max(...temps);
-            const min = Math.min(...temps);
-            setStats({ avg, max, min });
-        } else {
-            setStats({ avg: 0, max: 0, min: 0 });
-        }
-    }, [range, data]);
-
-    return (
-        <div style={{ maxWidth: "900px", margin: "0 auto", padding: "20px" }}>
-            <h2>📊 {name.replace("_", " ").toUpperCase()}</h2>
-
-            {/* Gumbi za raspon */}
-            <div style={{ marginBottom: "20px" }}>
-                {Object.keys(rangeOptions).map((key) => (
-                    <button
-                        key={key}
-                        onClick={() => setRange(key)}
-                        style={{
-                            margin: "4px",
-                            padding: "6px 12px",
-                            borderRadius: "6px",
-                            border: "none",
-                            cursor: "pointer",
-                            backgroundColor: range === key ? "#22c55e" : "#1e293b",
-                            color: "white",
-                        }}
-                    >
-                        {key === "1d"
-                            ? "1 Day"
-                            : key === "3d"
-                            ? "3 Days"
-                            : key === "7d"
-                            ? "7 Days"
-                            : key === "1m"
-                            ? "1 Month"
-                            : "1 Year"}
-                    </button>
-                ))}
-            </div>
-
-            {/* 🔹 Graf */}
-            {filtered.length > 0 ? (
-                <ResponsiveContainer width="100%" height={400}>
-                    <LineChart data={filtered}>
-                        <CartesianGrid strokeDasharray="3 3" />
-                        <XAxis
-                            dataKey="timestamp"
-                            tick={{ fontSize: 10 }}
-                            interval={Math.floor(filtered.length / 8)}
-                        />
-                        <YAxis domain={["auto", "auto"]} />
-                        <Tooltip />
-                        <Line
-                            type="monotone"
-                            dataKey="temperature"
-                            stroke="#22c55e"
-                            dot={false}
-                        />
-                    </LineChart>
-                </ResponsiveContainer>
-            ) : (
-                <p style={{ color: "#94a3b8" }}>Nema mjerenja za odabrani raspon.</p>
-            )}
-
-            {/* 🔹 Statistika */}
-            <div
-                style={{
-                    marginTop: "20px",
-                    display: "flex",
-                    justifyContent: "space-around",
-                    backgroundColor: "#1e293b",
-                    color: "white",
-                    borderRadius: "8px",
-                    padding: "10px 0",
-                }}
-            >
-                <div>
-                    <p style={{ margin: 0 }}>Lowest</p>
-                    <strong style={{ color: "#60a5fa" }}>
-                        {stats.min ? stats.min.toFixed(1) + "°C" : "-"}
-                    </strong>
-                </div>
-                <div>
-                    <p style={{ margin: 0 }}>Average</p>
-                    <strong style={{ color: "#22c55e" }}>
-                        {stats.avg ? stats.avg.toFixed(1) + "°C" : "-"}
-                    </strong>
-                </div>
-                <div>
-                    <p style={{ margin: 0 }}>Highest</p>
-                    <strong style={{ color: "#f87171" }}>
-                        {stats.max ? stats.max.toFixed(1) + "°C" : "-"}
-                    </strong>
-                </div>
-            </div>
-        </div>
+    const f = data.filter(
+      (d) => d.parsedDate >= cutoff && d.parsedDate <= lastDate
     );
+
+    setFiltered(f);
+
+    const temps = f.map((x) => x.temperature);
+    setStats({
+      avg: temps.reduce((a, b) => a + b, 0) / temps.length,
+      min: Math.min(...temps),
+      max: Math.max(...temps),
+    });
+  }, [range, data]);
+
+  // 🔹 DEVICEVI U SOBI
+  const loadDevices = () => {
+    fetch(`http://127.0.0.1:8000/room/${name}/devices/`)
+      .then((res) => res.json())
+      .then((json) => setDevices(json));
+  };
+
+  useEffect(() => {
+    loadDevices();
+  }, [name]);
+
+  // 🔹 ADD DEVICE U TRENUTNU SOBU
+  const addDevice = () => {
+    setDeviceMsg("");
+
+    if (!deviceName || !deviceId) {
+      setDeviceMsg("❌ Name and Device ID are required");
+      return;
+    }
+
+    fetch(`http://127.0.0.1:8000/room/${name}/devices/`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        name: deviceName,
+        device_id: deviceId,
+      }),
+    })
+      .then((res) => {
+        if (!res.ok) throw new Error();
+        return res.json();
+      })
+      .then(() => {
+        setDeviceName("");
+        setDeviceId("");
+        setDeviceMsg("✅ Device added");
+        loadDevices();
+      })
+      .catch(() => setDeviceMsg("❌ Error adding device"));
+  };
+
+  return (
+    <div className="room-detail">
+      <h2>📊 {name.replace("_", " ").toUpperCase()}</h2>
+
+      {/* DEVICES */}
+      <div className="devices-box">
+        <h3>📟 Devices</h3>
+
+        {devices.length === 0 ? (
+          <p className="muted">No devices in this room.</p>
+        ) : (
+          devices.map((d) => (
+            <div
+              key={d.id}
+              className="device-row clickable"
+              onClick={() => navigate(`/device/${d.id}`)}
+            >
+              <strong>{d.name}</strong>
+              <span>ID: {d.device_id}</span>
+            </div>
+          ))
+        )}
+
+        {/* ADD DEVICE */}
+        <div className="add-device">
+          <h4>➕ Add new device</h4>
+          <input
+            placeholder="Device name"
+            value={deviceName}
+            onChange={(e) => setDeviceName(e.target.value)}
+          />
+          <input
+            placeholder="Device ID"
+            value={deviceId}
+            onChange={(e) => setDeviceId(e.target.value)}
+          />
+          <button onClick={addDevice}>Add device</button>
+          {deviceMsg && <p className="muted">{deviceMsg}</p>}
+        </div>
+      </div>
+
+      {/* RANGE BUTTONS */}
+      <div className="range-buttons">
+        {Object.keys(rangeOptions).map((key) => (
+          <button
+            key={key}
+            onClick={() => setRange(key)}
+            className={range === key ? "active" : ""}
+          >
+            {key}
+          </button>
+        ))}
+      </div>
+
+      {/* GRAPH */}
+      <ResponsiveContainer width="100%" height={400}>
+        <LineChart data={filtered}>
+          <CartesianGrid strokeDasharray="3 3" />
+          <XAxis dataKey="timestamp" tick={{ fontSize: 10 }} />
+          <YAxis />
+          <Tooltip />
+          <Line
+            type="monotone"
+            dataKey="temperature"
+            stroke="#22c55e"
+            dot={false}
+          />
+        </LineChart>
+      </ResponsiveContainer>
+
+      {/* STATS */}
+      <div className="stats-box">
+        <div>
+          <p>Lowest</p>
+          <strong className="low">{stats.min.toFixed(1)}°C</strong>
+        </div>
+        <div>
+          <p>Average</p>
+          <strong className="avg">{stats.avg.toFixed(1)}°C</strong>
+        </div>
+        <div>
+          <p>Highest</p>
+          <strong className="high">{stats.max.toFixed(1)}°C</strong>
+        </div>
+      </div>
+    </div>
+  );
 }
