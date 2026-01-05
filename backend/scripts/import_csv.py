@@ -1,18 +1,22 @@
 import csv
 import psycopg2
-from dateutil import parser
+from datetime import datetime
+from pathlib import Path
 
-# ===== POSTAVKE =====
+# ==============================
+# CONFIG
+# ==============================
+CSV_FILE = Path(__file__).resolve().parent.parent / "data" / "soba_istok.csv"
+
 DB_CONFIG = {
     "host": "localhost",
+    "port": 5432,
     "dbname": "projekt_r",
     "user": "postgres",
-    "password": "bazepodataka",
-    "port": 5432,
+    "password": "bazepodataka"
 }
 
-CSV_FILE = "backend/data/soba_istok.csv"
-
+# stupci u CSV-u koji predstavljaju senzore
 SENSOR_COLUMNS = [
     "zid_unutra",
     "zid_vani",
@@ -21,57 +25,50 @@ SENSOR_COLUMNS = [
     "zrak_vani",
 ]
 
-# ====================
-
-def get_or_create_room(cur, room_name):
+# ==============================
+# DB HELPERS
+# ==============================
+def get_room_id(cur, room_name):
     cur.execute(
         "SELECT id FROM room WHERE name = %s",
         (room_name,)
     )
     row = cur.fetchone()
-    if row:
-        return row[0]
-
-    cur.execute(
-        "INSERT INTO room (name) VALUES (%s) RETURNING id",
-        (room_name,)
-    )
-    return cur.fetchone()[0]
+    if not row:
+        raise ValueError(f"Soba '{room_name}' ne postoji u bazi")
+    return row[0]
 
 
-def get_or_create_sensor(cur, sensor_name, room_id):
+def get_sensor_id(cur, sensor_name, room_id):
     cur.execute(
         """
-        SELECT id FROM sensor
-        WHERE sensor_id = %s AND room_id = %s
+        SELECT id
+        FROM sensor
+        WHERE name = %s
+          AND room_id = %s
         """,
         (sensor_name, room_id)
     )
     row = cur.fetchone()
-    if row:
-        return row[0]
-
-    cur.execute(
-        """
-        INSERT INTO sensor (sensor_id, name, room_id)
-        VALUES (%s, %s, %s)
-        RETURNING id
-        """,
-        (sensor_name, sensor_name, room_id)
-    )
-    return cur.fetchone()[0]
+    if not row:
+        raise ValueError(
+            f"Sensor '{sensor_name}' ne postoji u room_id={room_id}"
+        )
+    return row[0]
 
 
-def insert_measurement(cur, sensor_id, timestamp, temperature):
+def insert_measurement(cur, sensor_id, ts, temp):
     cur.execute(
         """
         INSERT INTO measurement (sensor_id, timestamp, temperature_c)
         VALUES (%s, %s, %s)
         """,
-        (sensor_id, timestamp, temperature)
+        (sensor_id, ts, temp)
     )
 
-
+# ==============================
+# MAIN
+# ==============================
 def main():
     conn = psycopg2.connect(**DB_CONFIG)
     cur = conn.cursor()
@@ -79,24 +76,27 @@ def main():
     with open(CSV_FILE, newline="", encoding="utf-8") as f:
         reader = csv.DictReader(f)
 
+        total = 0
+
         for row in reader:
-            # vrijeme
-            timestamp = parser.parse(row["vrijeme"], dayfirst=True)
+            # vrijeme: 11/3/2025 21:47
+            timestamp = datetime.strptime(
+                row["vrijeme"].strip(),
+                "%d/%m/%Y %H:%M"
+            )
 
-            # soba
-            room_name = row["soba"]
-            room_id = get_or_create_room(cur, room_name)
+            room_name = row["soba"].strip().lower()
+            room_id = get_room_id(cur, room_name)
 
-            # senzori + mjerenja
             for sensor_name in SENSOR_COLUMNS:
                 value = row.get(sensor_name)
 
-                if value is None or value.strip() == "":
+                if value is None or value == "":
                     continue
 
                 temperature = float(value)
 
-                sensor_id = get_or_create_sensor(
+                sensor_id = get_sensor_id(
                     cur, sensor_name, room_id
                 )
 
@@ -104,12 +104,13 @@ def main():
                     cur, sensor_id, timestamp, temperature
                 )
 
+                total += 1
+
     conn.commit()
     cur.close()
     conn.close()
 
-    print("✅ CSV uspješno importiran")
-
+    print(f"✅ Ubačeno {total} mjerenja u bazu")
 
 if __name__ == "__main__":
     main()

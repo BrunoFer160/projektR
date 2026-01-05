@@ -106,3 +106,33 @@
 .high {
   color: #f87171;
 }
+
+/* ➕ DEVICE SELECT BAR */
+.device-bar {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 20px;
+}
+
+.device-chip {
+  padding: 8px 14px;
+  border-radius: 999px;
+  border: none;
+  cursor: pointer;
+  background-color: #1e293b;
+  color: white;
+}
+
+.device-chip.active {
+  background-color: #22c55e;
+  color: black;
+}
+
+/* ➕ DEVICE GRAPH BOX */
+.device-graph-box {
+  background-color: #0f172a;
+  padding: 16px;
+  border-radius: 10px;
+  margin-bottom: 20px;
+}
