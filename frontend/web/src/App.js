@@ -56,7 +56,7 @@ function App() {
           <div className="nav-auth">
             {user ? (
               <div className="user-info">
-                <span>👤 {user.username}</span>
+                <span>👤 {user.first_name || user.username}</span>
                 <button onClick={handleLogout}>Logout</button>
               </div>
             ) : (

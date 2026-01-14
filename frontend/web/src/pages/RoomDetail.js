@@ -21,23 +21,7 @@ const subtractDays = (days, fromDate) => {
   return d;
 };
 
-// MOCK mjerenja za DEVICE (frontend only)
-const mockDeviceMeasurements = (deviceId, days) => {
-  const points = days * 24;
-  const now = Date.now();
-
-  return Array.from({ length: points }).map((_, i) => ({
-    timestamp: new Date(
-      now - (points - i) * 3600_000
-    ).toLocaleString(),
-    temperature:
-      20 +
-      Math.sin(i / 5) * 2 +
-      (deviceId % 3) +
-      Math.random(),
-    parsedDate: new Date(now - (points - i) * 3600_000),
-  }));
-};
+const PRIMARY_SENSOR = "zrak_u_sobi";
 
 /* =====================
    COMPONENT
@@ -74,25 +58,36 @@ export default function RoomDetail() {
      FETCH ROOM DATA
   ===================== */
   useEffect(() => {
-    fetch(`http://localhost:8000/room/${name}/`)
+    fetch(`http://localhost:8000/room/${name}/measurements/`)
       .then((res) => res.json())
       .then((json) => {
+        if (!Array.isArray(json)) {
+          setData([]);
+          return;
+        }
+
         const parsed = json
           .map((item) => {
-            const d = new Date(item.vrijeme || item.timestamp);
-            const temp = Number(item.zrak_u_sobi || item.temperature);
+            const d = new Date(item.timestamp);
+            const temp =
+              item.temperature === null || item.temperature === undefined
+                ? NaN
+                : Number(item.temperature);
             if (isNaN(d) || isNaN(temp)) return null;
             return {
               temperature: temp,
               parsedDate: d,
-              timestamp: item.vrijeme || item.timestamp,
+              timestamp: item.timestamp,
+              sensor: item.sensor,
+              devicePk: item.device_pk,
             };
           })
           .filter(Boolean)
           .sort((a, b) => a.parsedDate - b.parsedDate);
 
         setData(parsed);
-      });
+      })
+      .catch(() => setData([]));
   }, [name]);
 
   /* =====================
@@ -146,35 +141,39 @@ export default function RoomDetail() {
   useEffect(() => {
     const days = rangeOptions[range];
 
-    // DEVICE GRAPH
+    let source = data;
     if (selectedDevice) {
-      const mock = mockDeviceMeasurements(selectedDevice.id, days);
-      setFiltered(mock);
+      source = data.filter((item) => item.devicePk === selectedDevice.id);
+    }
 
-      const temps = mock.map((x) => x.temperature);
-      setStats({
-        avg: temps.reduce((a, b) => a + b, 0) / temps.length,
-        min: Math.min(...temps),
-        max: Math.max(...temps),
-      });
+    if (!source.length) {
+      setFiltered([]);
+      setStats({ avg: 0, min: 0, max: 0 });
       return;
     }
 
-    // ROOM GRAPH
-    if (!data.length) return;
-
-    const lastDate = data[data.length - 1].parsedDate;
+    const lastDate = source[source.length - 1].parsedDate;
     const cutoff = subtractDays(days, lastDate);
 
-    const f = data.filter(
+    const inRange = source.filter(
       (d) => d.parsedDate >= cutoff && d.parsedDate <= lastDate
     );
 
+    const sensorFiltered = inRange.filter(
+      (d) => d.sensor === PRIMARY_SENSOR
+    );
+    const f = sensorFiltered.length ? sensorFiltered : inRange;
     setFiltered(f);
 
     const temps = f.map((x) => x.temperature);
+    if (!temps.length) {
+      setStats({ avg: 0, min: 0, max: 0 });
+      return;
+    }
+
+    const sum = temps.reduce((a, b) => a + b, 0);
     setStats({
-      avg: temps.reduce((a, b) => a + b, 0) / temps.length,
+      avg: sum / temps.length,
       min: Math.min(...temps),
       max: Math.max(...temps),
     });

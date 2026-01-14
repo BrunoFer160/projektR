@@ -56,7 +56,7 @@ def list_rooms(request):
             """
             SELECT id, name
             FROM room
-            WHERE owner_id = %s
+            WHERE user_id = %s
             ORDER BY id ASC
             """,
             [request.user.id]

@@ -87,3 +87,29 @@ export async function logout() {
   if (!res.ok) throw new Error("Logout failed");
   return await res.json();
 }
+
+export async function fetchProfile() {
+  const res = await fetch(`${BASE_URL}/profile/`, {
+    credentials: "include",
+  });
+
+  if (!res.ok) throw new Error("Profile fetch failed");
+  return await res.json();
+}
+
+export async function updateProfile(payload) {
+  await ensureCsrfCookie();
+  const csrfToken = getCookie("csrftoken");
+  const res = await fetch(`${BASE_URL}/profile/`, {
+    method: "PUT",
+    credentials: "include",
+    headers: {
+      "Content-Type": "application/json",
+      "X-CSRFToken": csrfToken,
+    },
+    body: JSON.stringify(payload),
+  });
+
+  if (!res.ok) throw new Error("Profile update failed");
+  return await res.json();
+}

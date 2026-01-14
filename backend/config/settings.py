@@ -25,7 +25,7 @@ SECRET_KEY = 'django-insecure-(v@oqp_m*0^^koc1bj-eql_hq2)iuh*_!oy)#2!+$26=xd_=l3
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = True
 
-ALLOWED_HOSTS = []
+ALLOWED_HOSTS = ["192.168.1.2", "localhost", "127.0.0.1"]
 
 
 # Application definition
@@ -42,6 +42,9 @@ CSRF_TRUSTED_ORIGINS = [
 
 SESSION_COOKIE_SAMESITE = "Lax"
 SESSION_COOKIE_HTTPONLY = True
+
+# API key for CSV uploads from devices (set to empty to disable check)
+CSV_API_KEY = "fer-projekt-r-2026"
 
 REST_FRAMEWORK = {
     "DEFAULT_AUTHENTICATION_CLASSES": (
