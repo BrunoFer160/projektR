@@ -27,7 +27,7 @@ export default function Device() {
   const saveSensors = () => {
     setMsg("");
 
-    fetch(`http://127.0.0.1:8000/device/${deviceId}/sensors/`, {
+    fetch(`http://localhost:8000/device/${deviceId}/sensors/`, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",

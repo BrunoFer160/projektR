@@ -74,7 +74,7 @@ export default function RoomDetail() {
      FETCH ROOM DATA
   ===================== */
   useEffect(() => {
-    fetch(`http://127.0.0.1:8000/room/${name}/`)
+    fetch(`http://localhost:8000/room/${name}/`)
       .then((res) => res.json())
       .then((json) => {
         const parsed = json
@@ -99,7 +99,7 @@ export default function RoomDetail() {
      FETCH DEVICES
   ===================== */
   const loadDevices = () => {
-    fetch(`http://127.0.0.1:8000/room/${name}/devices/`)
+    fetch(`http://localhost:8000/room/${name}/devices/`)
       .then((res) => res.json())
       .then((json) => setDevices(json));
   };
@@ -119,7 +119,7 @@ export default function RoomDetail() {
       return;
     }
 
-    fetch(`http://127.0.0.1:8000/room/${name}/devices/`, {
+    fetch(`http://localhost:8000/room/${name}/devices/`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({

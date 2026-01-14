@@ -12,13 +12,10 @@ export default function Login() {
     setErr("");
 
     try {
-      const data = await login(email, password);
-      localStorage.setItem("access", data.access);
-      localStorage.setItem("refresh", data.refresh);
-      // redirect na dashboard/profil
-      window.location.href = "/profile";
+      await login(email, password);
+      window.location.reload();
     } catch {
-      setErr("Wrong email or password.");
+      setErr("Wrong username or password.");
     }
   };
 
@@ -29,10 +26,20 @@ export default function Login() {
 
       <form className="login-form" onSubmit={handleSubmit}>
         <label>Email</label>
-        <input value={email} onChange={(e) => setEmail(e.target.value)} type="email" required />
+        <input
+          value={email}
+          onChange={(e) => setEmail(e.target.value)}
+          type="email"
+          required
+        />
 
         <label>Password</label>
-        <input value={password} onChange={(e) => setPassword(e.target.value)} type="password" required />
+        <input
+          value={password}
+          onChange={(e) => setPassword(e.target.value)}
+          type="password"
+          required
+        />
 
         <button type="submit">Login</button>
       </form>

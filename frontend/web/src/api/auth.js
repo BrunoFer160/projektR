@@ -1,36 +1,58 @@
 // src/api/auth.js
 
-const BASE_URL = "http://127.0.0.1:8000"; // promijeni na IP ako je Expo/mobile
+const BASE_URL = "http://localhost:8000"; // promijeni na IP ako je Expo/mobile
+
+function getCookie(name) {
+  const value = `; ${document.cookie}`;
+  const parts = value.split(`; ${name}=`);
+  if (parts.length === 2) {
+    return parts.pop().split(";").shift();
+  }
+  return "";
+}
+
+async function ensureCsrfCookie() {
+  await fetch(`${BASE_URL}/auth/csrf/`, {
+    credentials: "include",
+  });
+}
 
 export async function login(email, password) {
-  // Ako backend koristi username, a ti imaš email input:
-  // najbrže rješenje: šalji email kao username
-  const res = await fetch(`${BASE_URL}/api/auth/login/`, {
+  await ensureCsrfCookie();
+  const csrfToken = getCookie("csrftoken");
+  const res = await fetch(`${BASE_URL}/auth/login/`, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ username: email, password }),
+    credentials: "include",
+    headers: {
+      "Content-Type": "application/json",
+      "X-CSRFToken": csrfToken,
+    },
+    body: JSON.stringify({ email, password }),
   });
 
   if (!res.ok) {
     throw new Error("Login failed");
   }
-  return await res.json(); // { access, refresh }
+  return await res.json();
 }
 
 export async function signup(formData) {
-  // backend register očekuje username + password (+ email opcionalno)
-  // ti imaš first_name/last_name/email/password -> napravi username iz emaila (ili sl.)
   const payload = {
-    username: formData.email,      // najbrže: username = email
     email: formData.email,
     password: formData.password,
     first_name: formData.first_name,
     last_name: formData.last_name,
   };
 
-  const res = await fetch(`${BASE_URL}/api/auth/register/`, {
+  await ensureCsrfCookie();
+  const csrfToken = getCookie("csrftoken");
+  const res = await fetch(`${BASE_URL}/auth/register/`, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    credentials: "include",
+    headers: {
+      "Content-Type": "application/json",
+      "X-CSRFToken": csrfToken,
+    },
     body: JSON.stringify(payload),
   });
 
@@ -43,11 +65,25 @@ export async function signup(formData) {
 }
 
 export async function me() {
-  const access = localStorage.getItem("access");
-  const res = await fetch(`${BASE_URL}/api/auth/me/`, {
-    headers: { Authorization: `Bearer ${access}` },
+  const res = await fetch(`${BASE_URL}/auth/me/`, {
+    credentials: "include",
   });
 
   if (!res.ok) throw new Error("Not authorized");
+  return await res.json();
+}
+
+export async function logout() {
+  await ensureCsrfCookie();
+  const csrfToken = getCookie("csrftoken");
+  const res = await fetch(`${BASE_URL}/auth/logout/`, {
+    method: "POST",
+    credentials: "include",
+    headers: {
+      "X-CSRFToken": csrfToken,
+    },
+  });
+
+  if (!res.ok) throw new Error("Logout failed");
   return await res.json();
 }
