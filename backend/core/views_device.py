@@ -1,38 +1,33 @@
 import json
 from django.http import JsonResponse
 from django.views.decorators.csrf import csrf_exempt
-from django.db import connection
+from core.models import Room, Device  # import modela
 
 
 @csrf_exempt
 def room_devices(request, room_name):
-
-    # =====================
-    # GET – lista deviceva u sobi
-    # =====================
     if request.method == "GET":
-        with connection.cursor() as cursor:
-            cursor.execute("""
-                SELECT d.id, d.device_id, d.name
-                FROM device d
-                JOIN room r ON r.id = d.room_id
-                WHERE r.name = %s
-                ORDER BY d.id
-            """, [room_name])
 
-            rows = cursor.fetchall()
+        room = Room.objects.filter(name=room_name).first()
+        if room is None:
+            return JsonResponse({"error": "Room not found"}, status=404)
 
-        return JsonResponse([
-            {
-                "id": r[0],
-                "device_id": r[1],
-                "name": r[2],
-            } for r in rows
-        ], safe=False)
+        devices = Device.objects.filter(room=room)
 
-    # =====================
+        device_list = []
+        for device in devices:
+            device_list.append({
+                "id": device.id,
+                "device_id": device.device_id,
+                "name": device.name
+            })
+
+        return JsonResponse(device_list, safe=False)
+
+
+   
     # POST – dodaj device u TU sobu
-    # =====================
+
     if request.method == "POST":
         try:
             data = json.loads(request.body)
@@ -40,41 +35,23 @@ def room_devices(request, room_name):
             name = data.get("name")
 
             if not device_id or not name:
-                return JsonResponse(
-                    {"error": "device_id and name required"},
-                    status=400
-                )
+                return JsonResponse({"error": "device_id and name required"}, status=400)
 
-            with connection.cursor() as cursor:
-                # nađi room_id po imenu
-                cursor.execute(
-                    "SELECT id FROM room WHERE name = %s",
-                    [room_name]
-                )
-                room = cursor.fetchone()
+            try:
+                room = Room.objects.get(name=room_name)
+            except Room.DoesNotExist:
+                return JsonResponse({"error": "Room not found"}, status=404)
 
-                if not room:
-                    return JsonResponse(
-                        {"error": "Room not found"},
-                        status=404
-                    )
-
-                room_id = room[0]
-
-                # insert device s room_id
-                cursor.execute("""
-                    INSERT INTO device (device_id, name, room_id)
-                    VALUES (%s, %s, %s)
-                    RETURNING id
-                """, [device_id, name, room_id])
-
-                new_id = cursor.fetchone()[0]
+            device = Device.objects.create(device_id=device_id, name=name, room=room)
 
             return JsonResponse({
-                "id": new_id,
-                "device_id": device_id,
-                "name": name,
+                "id": device.id,
+                "device_id": device.device_id,
+                "name": device.name,
             }, status=201)
+
+        except json.JSONDecodeError:
+            return JsonResponse({"error": "Invalid JSON"}, status=400)
 
         except Exception as e:
             return JsonResponse({"error": str(e)}, status=500)

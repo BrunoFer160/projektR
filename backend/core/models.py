@@ -35,7 +35,8 @@ class Device(models.Model):
 class Sensor(models.Model):
     device = models.ForeignKey(Device, on_delete=models.CASCADE, related_name="sensors")
     name = models.CharField(max_length=100)
-
+    room = models.ForeignKey(Room, null=True, blank=True, on_delete=models.SET_NULL)
+    
     class Meta:
         db_table = "sensor"
         unique_together = ("device", "name")

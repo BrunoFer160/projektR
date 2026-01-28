@@ -3,39 +3,37 @@ from datetime import datetime
 from io import TextIOWrapper
 
 from django.conf import settings
-from django.db import connection
 from django.http import JsonResponse
 from django.views.decorators.csrf import csrf_exempt
+from core.models import Room, Device, SensorReading, Sensor  # ORM modeli
 
 
 def room_measurements(request, room_name):
     if request.method != "GET":
         return JsonResponse({"error": "Method not allowed"}, status=405)
 
-    with connection.cursor() as cursor:
-        cursor.execute(
-            """
-            SELECT m.timestamp, m.temperature_c, s.name, d.id, d.device_id
-            FROM measurement m
-            JOIN sensor s ON m.sensor_id = s.id
-            JOIN device d ON s.device_id = d.id
-            JOIN room r ON d.room_id = r.id
-            WHERE r.name = %s
-            ORDER BY m.timestamp ASC
-            """,
-            [room_name],
-        )
-        rows = cursor.fetchall()
+    try:
+        room = Room.objects.get(name=room_name)
+    except Room.DoesNotExist:
+        return JsonResponse({"error": "Room not found"}, status=404)
+
+    # uzmi sve senzorske mjerenja za tu sobu
+    readings = (
+        SensorReading.objects
+        .filter(room__id=room.id)
+        .select_related("room", "room__owner")  # možeš dodati sensor ako treba
+        .order_by("recorded_at")
+    )
 
     data = [
         {
-            "timestamp": row[0].isoformat() if row[0] else "",
-            "temperature": row[1],
-            "sensor": row[2],
-            "device_pk": row[3],
-            "device_id": row[4],
+            "timestamp": r.recorded_at.isoformat(),
+            "temperature": r.temperature_c,
+            "humidity": r.humidity,
+            "sensor_id": r.sensor.id if r.sensor else None,
+            "sensor_name": r.sensor.name if r.sensor else None,
         }
-        for row in rows
+        for r in readings
     ]
 
     return JsonResponse(data, safe=False)
@@ -62,82 +60,54 @@ def upload_measurements_csv(request):
     except Exception:
         return JsonResponse({"error": "Invalid CSV file"}, status=400)
 
-    device_cache = {}
-    insert_rows = []
-    skipped_rows = 0
+    inserted = 0
+    skipped = 0
 
     for row in reader:
         ts_str = (row.get("vrijeme") or "").strip()
         if not ts_str:
-            skipped_rows += 1
+            skipped += 1
             continue
 
         try:
             timestamp = datetime.strptime(ts_str, "%Y-%m-%d %H:%M:%S")
         except ValueError:
-            skipped_rows += 1
+            skipped += 1
             continue
 
         device_id = (row.get("device_id") or fallback_device_id).strip()
         if not device_id:
-            skipped_rows += 1
+            skipped += 1
             continue
 
-        if device_id not in device_cache:
-            with connection.cursor() as cursor:
-                cursor.execute(
-                    "SELECT id FROM device WHERE device_id = %s",
-                    [device_id],
-                )
-                device_row = cursor.fetchone()
-                if not device_row:
-                    device_cache[device_id] = None
-                else:
-                    device_pk = device_row[0]
-                    cursor.execute(
-                        "SELECT id, name FROM sensor WHERE device_id = %s",
-                        [device_pk],
-                    )
-                    sensors = {r[1]: r[0] for r in cursor.fetchall()}
-                    device_cache[device_id] = sensors
-
-        sensors_by_name = device_cache.get(device_id)
-        if not sensors_by_name:
-            skipped_rows += 1
+        try:
+            device = Device.objects.get(device_id=device_id)
+        except Device.DoesNotExist:
+            skipped += 1
             continue
 
+        # za svaki column u CSV-u (osim vrijeme, soba, device_id)
         for key, value in row.items():
             if key in ("vrijeme", "soba", "device_id"):
                 continue
             if value is None or str(value).strip() == "":
                 continue
+
             try:
                 temperature = float(value)
             except ValueError:
                 continue
 
-            sensor_id = sensors_by_name.get(key)
-            if not sensor_id:
+            try:
+                sensor = Sensor.objects.get(device=device, name=key)
+            except Sensor.DoesNotExist:
                 continue
 
-            insert_rows.append((sensor_id, timestamp, temperature))
+            SensorReading.objects.create(
+                room=device.room,
+                sensor=sensor,
+                temperature_c=temperature
+            )
+            inserted += 1
 
-    if not insert_rows:
-        return JsonResponse(
-            {"inserted": 0, "skipped": skipped_rows},
-            status=200,
-        )
-
-    with connection.cursor() as cursor:
-        cursor.executemany(
-            """
-            INSERT INTO measurement (sensor_id, timestamp, temperature_c)
-            VALUES (%s, %s, %s)
-            """,
-            insert_rows,
-        )
-
-    return JsonResponse(
-        {"inserted": len(insert_rows), "skipped": skipped_rows},
-        status=201,
-    )
+    return JsonResponse({"inserted": inserted, "skipped": skipped}, status=201)

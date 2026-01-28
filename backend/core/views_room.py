@@ -2,7 +2,8 @@ import json
 from django.http import JsonResponse
 from django.views.decorators.csrf import csrf_exempt
 from django.contrib.auth.decorators import login_required
-from django.db import connection
+from django.db import IntegrityError
+from core.models import Room
 
 
 @csrf_exempt
@@ -18,26 +19,17 @@ def create_room(request):
         if not room_name:
             return JsonResponse({"error": "Room name is required"}, status=400)
 
-        with connection.cursor() as cursor:
-            cursor.execute(
-                """
-                INSERT INTO room (name, user_id)
-                VALUES (%s, %s)
-                RETURNING id
-                """,
-                [room_name, request.user.id]
-            )
-            room_id = cursor.fetchone()[0]
+        try:
+            room = Room.objects.create(name=room_name, owner=request.user)
+        except IntegrityError:
+            return JsonResponse({"error": "Room with this name already exists"}, status=400)
 
         return JsonResponse(
             {
                 "message": "Room created successfully",
-                "room": {
-                    "id": room_id,
-                    "name": room_name
-                }
+                "room": {"id": room.id, "name": room.name},
             },
-            status=201
+            status=201,
         )
 
     except json.JSONDecodeError:
@@ -46,29 +38,13 @@ def create_room(request):
     except Exception as e:
         return JsonResponse({"error": str(e)}, status=500)
 
+
 @login_required
 def list_rooms(request):
     if request.method != "GET":
         return JsonResponse({"error": "Only GET method allowed"}, status=405)
 
-    with connection.cursor() as cursor:
-        cursor.execute(
-            """
-            SELECT id, name
-            FROM room
-            WHERE user_id = %s
-            ORDER BY id ASC
-            """,
-            [request.user.id]
-        )
-        rows = cursor.fetchall()
+    rooms = Room.objects.filter(owner=request.user).order_by("id")
+    data = [{"id": r.id, "name": r.name} for r in rooms]
 
-    rooms = [
-        {
-            "id": row[0],
-            "name": row[1],
-        }
-        for row in rows
-    ]
-
-    return JsonResponse(rooms, safe=False)
+    return JsonResponse(data, safe=False)
